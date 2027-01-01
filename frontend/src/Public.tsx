@@ -181,6 +181,12 @@ export function Privacy() {
         sign-in, when enabled, shares your account identifier, name and email.
         Password emails use the configured email provider.
       </p>
+      <h3>Site usage and performance</h3>
+      <p>
+        We use Vercel Web Analytics to count visits and page views and Vercel
+        Speed Insights to measure loading speed, responsiveness and layout
+        stability. We report page names without assessment IDs or recovery links.
+      </p>
       <h3>Human review</h3>
       <p>
         Check all results before using them. AI can misread handwriting, skip
