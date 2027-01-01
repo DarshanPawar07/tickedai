@@ -1,8 +1,26 @@
-# tickedai
+# TickedAI
 
 [Read the two-page TickedAI project brief](TickedAI.pdf) for the model IDs, handwriting workflow, database design and test results.
 
 tickedai helps teachers review handwritten exam responses. The React and Vite client uploads a question paper and one answer sheet to an Express API. Gemini extracts questions and maps responses, DeepSeek reads answer pages in batches of up to four, and Groq grades matched answers. Check the transcriptions, assignments and marks against the originals before using the results.
+
+## Live deployment
+
+| Service | URL | Health check |
+| --- | --- | --- |
+| Frontend (Vercel) | [https://tickedai.vercel.app/](https://tickedai.vercel.app/) | [API through Vercel](https://tickedai.vercel.app/api/health) |
+| Backend (Render) | [https://tickedai.onrender.com/](https://tickedai.onrender.com/) | [Direct API](https://tickedai.onrender.com/api/health) |
+
+Open the frontend to sign in with Google. Both health checks should return JSON with `"success": true`. If only the direct check succeeds, inspect the rewrite in [frontend/vercel.json](frontend/vercel.json).
+
+Vercel forwards `/api/*` to Render. Set both `FRONTEND_URL` and `API_URL` on Render to `https://tickedai.vercel.app` so the browser uses the same origin for login and API requests. Register `https://tickedai.vercel.app/api/auth/google/callback` as the Google OAuth redirect URI. Keep credentials on Render. This frontend build requires no Vercel environment variables.
+
+## Remaining work before wider release
+
+- [ ] **Verify live grading.** Upload a question paper and a matching answer sheet with three 2-mark answers in shuffled order. Include two correct answers and one incorrect answer. Check the extracted text, question numbers, feedback and expected total of 4/6. Repeat with handwritten scans and multi-page layouts.
+- [ ] **Verify assessment history.** Sign out, sign back in and reopen the saved result. Confirm the marks and original files are available to the owner.
+- [ ] **Verify persistent storage on Render.** Confirm that the SQLite database and uploads under `/app/uploads` survive a redeploy. Test backup and restore with synthetic data before using real student records.
+- [ ] **Resume email when SMTP is available.** The live backend uses `EMAIL_PAUSED=true`. Configure `SMTP_URL` and `MAIL_FROM`, set `EMAIL_PAUSED=false`, redeploy and test registration and password recovery.
 
 ## Local setup
 
@@ -43,7 +61,7 @@ Assessments that predate account ownership are preserved but not assigned. Older
 - `npm test` uses generated PDFs, temporary storage and mocked AI responses. Ghostscript is required. No paid model requests are needed.
 - `npm run build` produces `frontend/dist` and `backend/dist`. Use the production container below, or set STATIC_DIR to the absolute path of frontend/dist and run the compiled server with production variables.
 
-## Production deployment
+## Self-hosted production deployment with Docker Compose
 
 The root Dockerfile builds a single origin with Vite static assets, Express, Node 24 and Ghostscript. Run **one replica** per SQLite database. Host it behind an HTTPS reverse proxy on the same machine. The production client uses relative `/api` routes. The backend Dockerfile alone builds only the API.
 
