@@ -256,7 +256,26 @@ export function Account({
       <section>
         <Logo />
         <div className="formbox">
-          {sent ? (
+          {session.emailPaused && (forgot || signup) ? (
+            <>
+              <h1>{forgot ? "Password recovery paused" : "Create your account"}</h1>
+              <p>
+                {forgot
+                  ? "We can’t send password reset links right now. Please try again later."
+                  : "New registrations by email are temporarily paused."}
+              </p>
+              {signup && session.google && (
+                <a className="google" href={API_BASE + "/auth/google"}>
+                  <b>G</b> Continue with Google
+                </a>
+              )}
+              <div className="alt">
+                <a href={session.user ? "#settings" : "#login"}>
+                  <ArrowLeft size={15}/> {session.user ? "Back to settings" : "Back to login"}
+                </a>
+              </div>
+            </>
+          ) : sent ? (
             <>
               <MailCheck size={46} />
               <h1>Check your inbox</h1>
@@ -367,7 +386,10 @@ export function Account({
                     />
                   </label>
                 )}
-                {login && (
+                {login && session.emailPaused && (
+                  <small>Password reset emails are temporarily paused.</small>
+                )}
+                {login && !session.emailPaused && (
                   <a className="forgot" href="#forgot">
                     Forgot password?
                   </a>

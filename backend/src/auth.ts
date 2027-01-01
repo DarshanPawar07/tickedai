@@ -32,7 +32,8 @@ const origin = (process.env.FRONTEND_URL || "http://localhost:3000")
   .split(",")[0]
   .trim();
 const api = process.env.API_URL || (prod ? origin : "http://localhost:5000");
-const smtp = process.env.SMTP_URL;
+const emailPaused = process.env.EMAIL_PAUSED === "true";
+const smtp = emailPaused ? undefined : process.env.SMTP_URL;
 if (
   Boolean(process.env.GOOGLE_CLIENT_ID) !==
   Boolean(process.env.GOOGLE_CLIENT_SECRET)
@@ -50,8 +51,7 @@ if (
   prod &&
   (!origin.startsWith("https://") ||
     !api.startsWith("https://") ||
-    !smtp ||
-    !process.env.MAIL_FROM)
+    (!emailPaused && (!smtp || !process.env.MAIL_FROM)))
 ) {
   throw new Error(
     "Configure HTTPS FRONTEND_URL, SMTP_URL and MAIL_FROM for production.",
@@ -188,6 +188,7 @@ auth.get("/session", current, (_req, res) => {
     user: res.locals.user || null,
     google: !!google,
     verify: !!transport,
+    emailPaused,
   });
 });
 auth.post("/logout", (req, res) => {
@@ -207,6 +208,9 @@ auth.use(
 );
 
 auth.post("/register", async (req, res) => {
+  // Never fall through to the development-only auto-verified signup.
+  if (emailPaused)
+    return fail(res, "Email registration is temporarily paused.", 503);
   const input = z
     .object({
       email: address,
@@ -269,6 +273,8 @@ auth.post("/login", async (req, res) => {
 });
 
 auth.post("/forgot", (req, res) => {
+  if (emailPaused)
+    return fail(res, "Password reset emails are temporarily paused.", 503);
   const email = address.safeParse(req.body?.email);
   if (!email.success) return fail(res, "Enter a valid email address.");
   const user = userByEmail(email.data);

@@ -26,9 +26,11 @@ import { clearSavedAssessmentId } from "./stores/assessmentStore";
 function Profile({
   user,
   refresh,
+  emailPaused,
 }: {
   user: User;
   refresh: () => Promise<void>;
+  emailPaused: boolean;
 }) {
   const [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false);
@@ -73,6 +75,7 @@ function Profile({
         </button>
       </form>
       <h3>Sign-in & security</h3>
+      {emailPaused ? <p>Password reset emails are temporarily paused.</p> : <>
       <p>
         Use a link sent to your email to set a new password and sign out of all
         devices.
@@ -80,6 +83,7 @@ function Profile({
       <a className="under" href="#forgot">
         Request a password link
       </a>
+      </>}
       <h3>Assessment data</h3>
       <a className="under" href="#privacy">
         Privacy & data
@@ -549,7 +553,7 @@ export default function App() {
             </article>
           </>
         ) : page === "settings" ? (
-          <Profile user={user} refresh={refresh} />
+          <Profile user={user} refresh={refresh} emailPaused={session.emailPaused} />
         ) : page === "new" ||
           (["progress", "result"].includes(page) &&
             /^[a-f0-9-]{36}$/i.test(detail)) ? (

@@ -5,7 +5,12 @@ export type User = {
   email: string;
   hasPassword: number;
 };
-export type Session = { user: User | null; google: boolean; verify: boolean };
+export type Session = {
+  user: User | null;
+  google: boolean;
+  verify: boolean;
+  emailPaused: boolean;
+};
 export type Item = {
   id: string;
   title: string;

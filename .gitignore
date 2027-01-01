@@ -6,6 +6,8 @@ node_modules/
 .env
 .env.*
 !.env.example
+/Oauth ticked ai/
+client_secret*.json
 
 # Build output
 dist/

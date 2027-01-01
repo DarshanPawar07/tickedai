@@ -22,6 +22,8 @@ Run `npm run dev` and open http://localhost:3000. The API runs at http://localho
 
 ## Accounts and Google OAuth
 
+For a temporary deployment without outbound email, set `EMAIL_PAUSED=true` on the server. Leave `SMTP_URL` and `MAIL_FROM` unset. Existing password accounts can still sign in. Configure Google OAuth for new users, since email registration and password recovery are unavailable during the pause. To resume email, set the SMTP credentials and sender, set `EMAIL_PAUSED=false`, and redeploy. Test delivery before inviting users.
+
 Each teacher can view only their own assessments. The dashboard shows completed work, scores and resumable jobs. Use Assessments to search by filename, filter by status or permanently delete a record and its files. Profile settings allow a display name change and a password reset. Sessions last seven days. A successful reset invalidates all sessions and outstanding links. Activation and reset links expire in 20 minutes.
 
 Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for a Google OAuth web application. The button is hidden until both are configured. Register the exact authorized redirect URI `http://localhost:5000/api/auth/google/callback` for development and `https://YOUR-DOMAIN/api/auth/google/callback` for production. Google and password accounts with the same email are not silently linked. Sign in with the original method. Google-created accounts may set a password through email recovery.
