@@ -1,3 +1,4 @@
+import { buildEvaluationSummary } from "./summary";
 import { Assessment } from "../types/assessment";
 
 import {
@@ -10,7 +11,7 @@ import {
   createEvaluationResult,
 } from "../ai/groq/evaluator";
 
-import { memoryStore } from "../storage/memory.store";
+import { assessmentStore } from "../storage/assessment.store";
 
 /**
  * ============================================================
@@ -37,34 +38,6 @@ function getMaxMarks(
 
   return value;
 }
-
-function clamp(
-  value: number,
-  min: number,
-  max: number
-): number {
-  return Math.min(
-    max,
-    Math.max(
-      min,
-      value
-    )
-  );
-}
-
-function roundToTwo(
-  value: number
-): number {
-  return Number(
-    value.toFixed(2)
-  );
-}
-
-/**
- * ============================================================
- * UNANSWERED RESULT
- * ============================================================
- */
 
 function createUnansweredEvaluation(
   assessmentId: string,
@@ -94,18 +67,17 @@ function createUnansweredEvaluation(
       0,
 
     evaluation:
-      "No answer was provided for this question.",
+      "No answer was confidently matched. Check the original sheet before accepting zero marks.",
 
     strengths:
       [],
 
     weaknesses:
       [
-        "No answer provided.",
+        "No confirmed match.",
       ],
 
-    confidence:
-      1,
+    confidence: 0,
 
     createdAt:
       new Date().toISOString(),
@@ -114,102 +86,10 @@ function createUnansweredEvaluation(
 
 /**
  * ============================================================
- * BUILD SUMMARY
+ * EXISTING EVALUATIONS
  * ============================================================
  */
 
-function buildEvaluationSummary(
-  assessment: Assessment,
-  evaluations: EvaluationResult[]
-): AssessmentEvaluationSummary {
-  const totalMarks =
-    assessment.questions.reduce(
-      (
-        total,
-        question
-      ) =>
-        total +
-        getMaxMarks(
-          question.maxMarks,
-          question.number
-        ),
-      0
-    );
-
-  const obtainedMarks =
-    evaluations.reduce(
-      (
-        total,
-        evaluation
-      ) =>
-        total +
-        evaluation.score,
-      0
-    );
-
-  const unansweredQuestions =
-    evaluations.filter(
-      (
-        evaluation
-      ) =>
-        !evaluation.answerId
-    ).length;
-
-  const evaluatedQuestions =
-    evaluations.filter(
-      (
-        evaluation
-      ) =>
-        Boolean(
-          evaluation.answerId
-        )
-    ).length;
-
-  const percentage =
-    totalMarks > 0
-      ? (
-          obtainedMarks /
-          totalMarks
-        ) *
-        100
-      : 0;
-
-  return {
-    totalQuestions:
-      assessment.questions.length,
-
-    evaluatedQuestions,
-
-    unansweredQuestions,
-
-    totalMarks:
-      roundToTwo(
-        totalMarks
-      ),
-
-    obtainedMarks:
-      roundToTwo(
-        obtainedMarks
-      ),
-
-    percentage:
-      roundToTwo(
-        clamp(
-          percentage,
-          0,
-          100
-        )
-      ),
-  };
-}
-
-/**
- * ============================================================
- * GET EXISTING EVALUATION
- * ============================================================
- *
- * Used to make evaluation resumable.
- */
 function getExistingEvaluation(
   assessment: Assessment,
   questionId: string
@@ -240,7 +120,7 @@ function saveEvaluationCheckpoint(
   result: EvaluationResult
 ): Assessment {
   const latest =
-    memoryStore.getById(
+    assessmentStore.getById(
       assessmentId
     );
 
@@ -269,10 +149,11 @@ function saveEvaluationCheckpoint(
     ];
 
   const updated =
-    memoryStore.update(
+    assessmentStore.update(
       assessmentId,
       {
         evaluations,
+        evaluationSummary: buildEvaluationSummary(latest, evaluations),
       }
     );
 
@@ -295,7 +176,7 @@ export async function evaluateAssessment(
   assessmentId: string
 ): Promise<Assessment> {
   let assessment =
-    memoryStore.getById(
+    assessmentStore.getById(
       assessmentId
     );
 
@@ -342,7 +223,7 @@ export async function evaluateAssessment(
    */
 
   const initial =
-    memoryStore.update(
+    assessmentStore.update(
       assessmentId,
       {
         status:
@@ -440,7 +321,7 @@ export async function evaluateAssessment(
      * after every question.
      */
     assessment =
-      memoryStore.getById(
+      assessmentStore.getById(
         assessmentId
       ) ?? assessment;
 
@@ -479,7 +360,7 @@ export async function evaluateAssessment(
         );
 
       const updated =
-        memoryStore.update(
+        assessmentStore.update(
           assessmentId,
           {
             progress: {
@@ -573,7 +454,7 @@ export async function evaluateAssessment(
         );
 
       const updated =
-        memoryStore.update(
+        assessmentStore.update(
           assessmentId,
           {
             progress: {
@@ -654,7 +535,7 @@ export async function evaluateAssessment(
         );
 
       const updated =
-        memoryStore.update(
+        assessmentStore.update(
           assessmentId,
           {
             progress: {
@@ -786,7 +667,7 @@ export async function evaluateAssessment(
       );
 
     const updated =
-      memoryStore.update(
+      assessmentStore.update(
         assessmentId,
         {
           progress: {
@@ -825,7 +706,7 @@ export async function evaluateAssessment(
    */
 
   const latest =
-    memoryStore.getById(
+    assessmentStore.getById(
       assessmentId
     );
 
@@ -856,7 +737,7 @@ export async function evaluateAssessment(
     latest.questions.length
   ) {
     const incomplete =
-      memoryStore.update(
+      assessmentStore.update(
         assessmentId,
         {
           evaluationSummary:
@@ -899,7 +780,7 @@ export async function evaluateAssessment(
    */
 
   const completed =
-    memoryStore.update(
+    assessmentStore.update(
       assessmentId,
       {
         evaluations,
@@ -969,7 +850,7 @@ export async function evaluateSingleQuestion(
   questionId: string
 ): Promise<EvaluationResult> {
   const assessment =
-    memoryStore.getById(
+    assessmentStore.getById(
       assessmentId
     );
 
@@ -1035,7 +916,7 @@ export async function evaluateSingleQuestion(
       );
 
     const latest =
-      memoryStore.getById(
+      assessmentStore.getById(
         assessmentId
       );
 
@@ -1060,9 +941,10 @@ export async function evaluateSingleQuestion(
       );
 
     const updated =
-      memoryStore.update(
+      assessmentStore.update(
         assessmentId,
         {
+          evaluationSummary: undefined,
           evaluations: [
             ...existingEvaluations,
             result,
@@ -1161,7 +1043,7 @@ export async function evaluateSingleQuestion(
    */
 
   const latest =
-    memoryStore.getById(
+    assessmentStore.getById(
       assessmentId
     );
 
@@ -1220,10 +1102,11 @@ export async function evaluateSingleQuestion(
     );
 
   const updated =
-    memoryStore.update(
+    assessmentStore.update(
       assessmentId,
       {
         evaluations,
+        evaluationSummary: buildEvaluationSummary(latest, evaluations),
       }
     );
 
@@ -1248,7 +1131,7 @@ export function getEvaluationResults(
   assessmentId: string
 ): EvaluationResult[] {
   const assessment =
-    memoryStore.getById(
+    assessmentStore.getById(
       assessmentId
     );
 
@@ -1274,7 +1157,7 @@ export function getEvaluationSummary(
   assessmentId: string
 ): AssessmentEvaluationSummary {
   const assessment =
-    memoryStore.getById(
+    assessmentStore.getById(
       assessmentId
     );
 

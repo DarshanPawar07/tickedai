@@ -48,7 +48,7 @@ export default function SideBySideView({
         <div className="question-panel-divider" />
 
         <span className="eyebrow">
-          AI evaluation
+          {question.excluded ? "Alternative excluded from total" : "AI evaluation"}
         </span>
 
         <p className="evaluation-text">

@@ -9,15 +9,15 @@ import {
 } from "../services/extraction.service";
 
 import {
-  memoryStore,
-} from "../storage/memory.store";
+  assessmentStore,
+} from "../storage/assessment.store";
 
 /**
  * GET /api/extraction/debug/answers/:assessmentId
  *
  * ZERO AI / ZERO GROQ COST.
  *
- * Reads the existing assessment from MemoryStore and
+ * Reads the existing assessment from SQLite and
  * locally aggregates its stored answers against the
  * canonical questions.
  */
@@ -48,7 +48,7 @@ export async function debugAnswerAggregation(
      * Read assessment from the CURRENT Node process.
      */
     const assessment =
-      memoryStore.getById(
+      assessmentStore.getById(
         assessmentId
       );
 

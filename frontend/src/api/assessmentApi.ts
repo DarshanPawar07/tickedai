@@ -1,30 +1,30 @@
-import {
-  Assessment,
-  AssessmentResult,
-  ProcessStatus,
-} from "../types";
+import { Assessment, AssessmentResult, ProcessStatus } from "../types";
 
-const API_BASE =
-  import.meta.env.VITE_API_URL ||
-  "http://localhost:5000/api";
+export const API_BASE = import.meta.env.PROD
+  ? "/api"
+  : import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
-async function parseResponse<T>(
-  response: Response
-): Promise<T> {
+function request(url: string, options: RequestInit = {}) {
+  return fetch(url, {
+    ...options,
+    credentials: "include",
+    signal: AbortSignal.timeout(options.body ? 300000 : 30000),
+  }).then((r) => {
+    if (r.status === 401) window.dispatchEvent(new Event("expired"));
+    return r;
+  });
+}
+
+async function parseResponse<T>(response: Response): Promise<T> {
   let data: unknown;
 
   try {
-    data =
-      await response.json();
+    data = await response.json();
   } catch {
-    throw new Error(
-      `Server returned HTTP ${response.status}.`
-    );
+    throw new Error(`Server returned HTTP ${response.status}.`);
   }
 
-  if (
-    !response.ok
-  ) {
+  if (!response.ok) {
     const message =
       typeof data === "object" &&
       data !== null &&
@@ -41,9 +41,7 @@ async function parseResponse<T>(
           ).message
         : `Request failed with HTTP ${response.status}.`;
 
-    throw new Error(
-      message
-    );
+    throw new Error(message);
   }
 
   return data as T;
@@ -54,38 +52,24 @@ async function parseResponse<T>(
  */
 export async function createAssessment(
   questionPaper: File,
-  answerSheet: File
+  answerSheet: File,
 ): Promise<Assessment> {
-  const formData =
-    new FormData();
+  const formData = new FormData();
 
-  formData.append(
-    "questionPaper",
-    questionPaper
-  );
+  formData.append("questionPaper", questionPaper);
 
-  formData.append(
-    "answerSheet",
-    answerSheet
-  );
+  formData.append("answerSheet", answerSheet);
 
-  const response =
-    await fetch(
-      `${API_BASE}/assessment`,
-      {
-        method: "POST",
-        body: formData,
-      }
-    );
+  const response = await request(`${API_BASE}/assessment`, {
+    method: "POST",
+    body: formData,
+  });
 
-  const data =
-    await parseResponse<{
-      success: boolean;
-      message?: string;
-      assessment: Assessment;
-    }>(
-      response
-    );
+  const data = await parseResponse<{
+    success: boolean;
+    message?: string;
+    assessment: Assessment;
+  }>(response);
 
   return data.assessment;
 }
@@ -93,24 +77,19 @@ export async function createAssessment(
 /**
  * Start/resume the asynchronous assessment pipeline.
  */
-export async function startAssessmentProcessing(
-  assessmentId: string
-): Promise<{
+export async function startAssessmentProcessing(assessmentId: string): Promise<{
   message: string;
   assessmentId: string;
-  status: string;
+  status: string | ProcessStatus;
 }> {
-  const response =
-    await fetch(
-      `${API_BASE}/assessment/${assessmentId}/process`,
-      {
-        method: "POST",
-      }
-    );
-
-  return parseResponse(
-    response
+  const response = await request(
+    `${API_BASE}/assessment/${assessmentId}/process`,
+    {
+      method: "POST",
+    },
   );
+
+  return parseResponse(response);
 }
 
 /**
@@ -119,20 +98,16 @@ export async function startAssessmentProcessing(
  * No Groq call.
  */
 export async function getProcessStatus(
-  assessmentId: string
+  assessmentId: string,
 ): Promise<ProcessStatus> {
-  const response =
-    await fetch(
-      `${API_BASE}/assessment/${assessmentId}/process-status`
-    );
+  const response = await request(
+    `${API_BASE}/assessment/${assessmentId}/process-status`,
+  );
 
-  const data =
-    await parseResponse<{
-      success: boolean;
-      status: ProcessStatus;
-    }>(
-      response
-    );
+  const data = await parseResponse<{
+    success: boolean;
+    status: ProcessStatus;
+  }>(response);
 
   return data.status;
 }
@@ -143,20 +118,16 @@ export async function getProcessStatus(
  * No Groq call.
  */
 export async function getAssessmentResult(
-  assessmentId: string
+  assessmentId: string,
 ): Promise<AssessmentResult> {
-  const response =
-    await fetch(
-      `${API_BASE}/evaluation/${assessmentId}/result`
-    );
+  const response = await request(
+    `${API_BASE}/evaluation/${assessmentId}/result`,
+  );
 
-  const data =
-    await parseResponse<{
-      success: boolean;
-      result: AssessmentResult;
-    }>(
-      response
-    );
+  const data = await parseResponse<{
+    success: boolean;
+    result: AssessmentResult;
+  }>(response);
 
   return data.result;
 }
@@ -166,21 +137,13 @@ export async function getAssessmentResult(
  *
  * Useful for review/debugging.
  */
-export async function getAssessment(
-  assessmentId: string
-): Promise<Assessment> {
-  const response =
-    await fetch(
-      `${API_BASE}/assessment/${assessmentId}`
-    );
+export async function getAssessment(assessmentId: string): Promise<Assessment> {
+  const response = await request(`${API_BASE}/assessment/${assessmentId}`);
 
-  const data =
-    await parseResponse<{
-      success: boolean;
-      assessment: Assessment;
-    }>(
-      response
-    );
+  const data = await parseResponse<{
+    success: boolean;
+    assessment: Assessment;
+  }>(response);
 
   return data.assessment;
 }

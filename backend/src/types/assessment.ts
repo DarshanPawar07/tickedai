@@ -52,6 +52,7 @@ export interface AssessmentExtractionState {
 }
 
 export interface Assessment {
+  ownerId: string;
   id: string;
 
   status: AssessmentStatus;
@@ -65,6 +66,7 @@ export interface Assessment {
   questions: Question[];
 
   answers: Answer[];
+  answerBlocks?: Answer[];
 
   mappings: AnswerMapping[];
     evaluations: EvaluationResult[];

@@ -12,5 +12,5 @@ if (!GEMINI_API_KEY) {
 
 export const aiConfig = {
   geminiApiKey: GEMINI_API_KEY,
-  model: "gemini-3.6-flash",
+  model: process.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
 };

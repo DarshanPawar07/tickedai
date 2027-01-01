@@ -1,422 +1,134 @@
-// TODO: Implement frontend/hooks/useAssessment.ts
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createAssessment,
   getAssessmentResult,
   getProcessStatus,
   startAssessmentProcessing,
 } from "../api/assessmentApi";
-
+import type { AssessmentResult, ProcessStatus } from "../types";
 import {
-  Assessment,
-  AssessmentResult,
-  ProcessStatus,
-} from "../types";
-
-import {
+  clearSavedAssessmentId,
+  getSavedAssessmentId,
   saveAssessmentId,
 } from "../stores/assessmentStore";
 
-const POLL_INTERVAL = 2500;
-
-interface UseAssessmentState {
-  assessment: Assessment | null;
-
-  processStatus:
-    | ProcessStatus
-    | null;
-
-  result:
-    | AssessmentResult
-    | null;
-
+interface State {
+  assessment: { id: string } | null;
+  processStatus: ProcessStatus | null;
+  result: AssessmentResult | null;
   loading: boolean;
-
   processing: boolean;
-
   error: string | null;
 }
 
+const initial: State = {
+  assessment: null,
+  processStatus: null,
+  result: null,
+  loading: false,
+  processing: false,
+  error: null,
+};
+
 export function useAssessment() {
-  const [
-    state,
-    setState,
-  ] =
-    useState<UseAssessmentState>({
-      assessment:
-        null,
+  const [state, setState] = useState(initial);
+  const [savedId, setSavedId] = useState(getSavedAssessmentId);
+  const generation = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-      processStatus:
-        null,
+  const stopPolling = useCallback(() => {
+    generation.current++;
+    clearTimeout(timer.current);
+  }, []);
+  useEffect(() => stopPolling, [stopPolling]);
 
-      result:
-        null,
+  function reset() {
+    stopPolling();
+    clearSavedAssessmentId();
+    setSavedId(null);
+    setState(initial);
+  }
 
-      loading:
-        false,
+  async function upload(questionPaper: File, answerSheet: File) {
+    stopPolling();
+    setState({ ...initial, loading: true });
+    try {
+      const assessment = await createAssessment(questionPaper, answerSheet);
+      saveAssessmentId(assessment.id);
+      setSavedId(assessment.id);
+      setState({ ...initial, assessment });
+      return assessment;
+    } catch (error) {
+      setState({
+        ...initial,
+        error: error instanceof Error ? error.message : "Upload failed.",
+      });
+      throw error;
+    }
+  }
 
-      processing:
-        false,
+  async function process(id: string, start = true) {
+    stopPolling();
+    const run = generation.current;
+    setState({ ...initial, assessment: { id }, processing: true });
 
-      error:
-        null,
-    });
+    function fail(error: unknown) {
+      if (run !== generation.current) return;
+      const message =
+        error instanceof Error ? error.message : "Processing failed.";
+      setState((prev) => ({ ...prev, processing: false, error: message }));
+    }
 
-  const pollRef =
-    useRef<
-      ReturnType<
-        typeof setTimeout
-      > | null
-    >(null);
-
-  const stopPolling =
-    useCallback(
-      () => {
-        if (
-          pollRef.current
-        ) {
-          clearTimeout(
-            pollRef.current
-          );
-
-          pollRef.current =
-            null;
+    async function poll() {
+      try {
+        const status = await getProcessStatus(id);
+        if (run !== generation.current) return;
+        setState((prev) => ({ ...prev, processStatus: status }));
+        if (status.status === "created") {
+          throw new Error("Ready to start. Resume to begin processing.");
         }
-      },
-      []
-    );
-
-  useEffect(
-    () => {
-      return () => {
-        stopPolling();
-      };
-    },
-    [
-      stopPolling,
-    ]
-  );
-
-  const upload =
-    useCallback(
-      async (
-        questionPaper: File,
-        answerSheet: File
-      ) => {
-        setState(
-          {
-            assessment:
-              null,
-
-            processStatus:
-              null,
-
-            result:
-              null,
-
-            loading:
-              true,
-
-            processing:
-              false,
-
-            error:
-              null,
+        if (status.status === "failed" || status.status === "rate_limited") {
+          throw new Error(status.message || "Assessment processing stopped.");
+        }
+        if (status.status === "completed") {
+          const result = await getAssessmentResult(id);
+          if (run === generation.current) {
+            setState((prev) => ({ ...prev, processing: false, result }));
           }
-        );
-
-        try {
-          const assessment =
-            await createAssessment(
-              questionPaper,
-              answerSheet
-            );
-
-          saveAssessmentId(
-            assessment.id
-          );
-
-          setState(
-            (
-              previous
-            ) => ({
-              ...previous,
-
-              assessment,
-
-              loading:
-                false,
-            })
-          );
-
-          return assessment;
-        } catch (
-          error
-        ) {
-          const message =
-            error instanceof Error
-              ? error.message
-              : "Failed to create assessment.";
-
-          setState(
-            (
-              previous
-            ) => ({
-              ...previous,
-
-              loading:
-                false,
-
-              error:
-                message,
-            })
-          );
-
-          throw error;
+          return;
         }
-      },
-      []
-    );
+        timer.current = setTimeout(poll, 2500);
+      } catch (error) {
+        fail(error);
+      }
+    }
 
-  const refreshStatus =
-    useCallback(
-      async (
-        assessmentId: string
-      ) => {
-        const status =
-          await getProcessStatus(
-            assessmentId
-          );
+    try {
+      if (start) await startAssessmentProcessing(id);
+      if (run === generation.current) await poll();
+    } catch (error) {
+      fail(error);
+    }
+  }
 
-        setState(
-          (
-            previous
-          ) => ({
-            ...previous,
+  useEffect(() => {
+    // A bookmarked result must never trigger a paid provider request.
+    const id = window.location.hash.match(/^#result\/([a-f0-9-]{36})$/i)?.[1];
+    if (!id) return;
+    const run = generation.current;
+    setState({ ...initial, assessment: { id }, loading: true });
+    getAssessmentResult(id)
+      .then((result) => {
+        if (run !== generation.current) return;
+        if (result.status !== "completed")
+          throw new Error("This assessment is still incomplete.");
+        setState({ ...initial, assessment: { id }, result });
+      })
+      .catch((error) => {
+        if (run === generation.current)
+          setState({ ...initial, assessment: { id }, error: error.message });
+      });
+  }, []);
 
-            processStatus:
-              status,
-          })
-        );
-
-        return status;
-      },
-      []
-    );
-
-  const loadResult =
-    useCallback(
-      async (
-        assessmentId: string
-      ) => {
-        const result =
-          await getAssessmentResult(
-            assessmentId
-          );
-
-        setState(
-          (
-            previous
-          ) => ({
-            ...previous,
-
-            result,
-          })
-        );
-
-        return result;
-      },
-      []
-    );
-
-  const process =
-    useCallback(
-      async (
-        assessmentId: string
-      ) => {
-        stopPolling();
-
-        setState(
-          (
-            previous
-          ) => ({
-            ...previous,
-
-            processing:
-              true,
-
-            error:
-              null,
-          })
-        );
-
-        try {
-          await startAssessmentProcessing(
-            assessmentId
-          );
-
-          /**
-           * Poll until processing finishes.
-           */
-          const poll =
-            async (): Promise<void> => {
-              try {
-                const status =
-                  await getProcessStatus(
-                    assessmentId
-                  );
-
-                setState(
-                  (
-                    previous
-                  ) => ({
-                    ...previous,
-
-                    processStatus:
-                      status,
-                  })
-                );
-
-                const normalizedStatus =
-                  status.status.toLowerCase();
-
-                if (
-                  normalizedStatus ===
-                    "completed" ||
-                  status.evaluationComplete
-                ) {
-                  const result =
-                    await loadResult(
-                      assessmentId
-                    );
-
-                  setState(
-                    (
-                      previous
-                    ) => ({
-                      ...previous,
-
-                      processing:
-                        false,
-
-                      result,
-                    })
-                  );
-
-                  return;
-                }
-
-                /**
-                 * Stop polling on a permanent failure.
-                 *
-                 * Rate limited is also stopped because
-                 * immediately polling it would repeatedly
-                 * hit Groq.
-                 */
-                if (
-                  normalizedStatus ===
-                    "failed" ||
-                  normalizedStatus ===
-                    "rate_limited"
-                ) {
-                  setState(
-                    (
-                      previous
-                    ) => ({
-                      ...previous,
-
-                      processing:
-                        false,
-
-                      error:
-                        status.status ===
-                        "rate_limited"
-                          ? "AI processing is temporarily rate-limited. You can resume processing later."
-                          : "Assessment processing failed.",
-                    })
-                  );
-
-                  return;
-                }
-
-                pollRef.current =
-                  setTimeout(
-                    poll,
-                    POLL_INTERVAL
-                  );
-              } catch (
-                error
-              ) {
-                const message =
-                  error instanceof Error
-                    ? error.message
-                    : "Failed to check processing status.";
-
-                setState(
-                  (
-                    previous
-                  ) => ({
-                    ...previous,
-
-                    processing:
-                      false,
-
-                    error:
-                      message,
-                  })
-                );
-              }
-            };
-
-          await poll();
-        } catch (
-          error
-        ) {
-          const message =
-            error instanceof Error
-              ? error.message
-              : "Failed to start assessment processing.";
-
-          setState(
-            (
-              previous
-            ) => ({
-              ...previous,
-
-              processing:
-                false,
-
-              error:
-                message,
-            })
-          );
-
-          throw error;
-        }
-      },
-      [
-        loadResult,
-        stopPolling,
-      ]
-    );
-
-  return {
-    ...state,
-
-    upload,
-
-    process,
-
-    refreshStatus,
-
-    loadResult,
-
-    stopPolling,
-  };
+  return { ...state, savedId, upload, process, stopPolling, reset };
 }

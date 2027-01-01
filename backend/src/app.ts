@@ -1,3 +1,8 @@
+import helmet from "helmet";
+import cookieParser from "cookie-parser";
+import { rateLimit } from "express-rate-limit";
+import { auth, owned, requireUser } from "./auth";
+import { assessmentStore } from "./storage/assessment.store";
 import express from "express";
 import cors from "cors";
 
@@ -10,6 +15,34 @@ import evaluationRoutes from "./routes/evaluation.routes";
 import { errorMiddleware } from "./middleware/error.middleware";
 
 const app = express();
+app.use(
+  helmet({
+    strictTransportSecurity:
+      process.env.NODE_ENV === "production" ? undefined : false,
+    contentSecurityPolicy:
+      process.env.NODE_ENV === "production" ? undefined : false,
+  }),
+);
+app.use(cookieParser());
+if (process.env.TRUST_PROXY_HOPS)
+  app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS));
+app.disable("x-powered-by");
+app.set("json replacer", (key: string, value: unknown) =>
+  [
+    "path",
+    "imagePath",
+    "lastError",
+    "error",
+    "answerBlocks",
+    "ownerId",
+  ].includes(key)
+    ? undefined
+    : value,
+);
+app.use((_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
 
 /**
  * ============================================================
@@ -17,12 +50,23 @@ const app = express();
  * ============================================================
  */
 
-app.use(
-  cors({
-    origin: true,
-    credentials: true,
-  })
-);
+const origins = (process.env.FRONTEND_URL || "http://localhost:3000")
+  .split(",")
+  .map((url) => url.trim());
+app.use((req, res, next) => {
+  const origin = req.get("Origin");
+  if (
+    (origin && !origins.includes(origin)) ||
+    (!origin &&
+      req.get("Sec-Fetch-Site") === "cross-site" &&
+      req.method !== "GET")
+  ) {
+    res.status(403).json({ success: false, message: "Origin is not allowed." });
+    return;
+  }
+  next();
+});
+app.use(cors({ origin: origins, credentials: true }));
 
 /**
  * ============================================================
@@ -30,7 +74,7 @@ app.use(
  * ============================================================
  */
 
-app.use(express.json());
+app.use(express.json({ limit: "16kb" }));
 
 /**
  * ============================================================
@@ -38,16 +82,12 @@ app.use(express.json());
  * ============================================================
  */
 
-app.get(
-  "/api/health",
-  (_req, res) => {
-    res.status(200).json({
-      success: true,
-      message:
-        "AI Assessment Backend is running",
-    });
-  }
-);
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "tickedai is running",
+  });
+});
 
 /**
  * ============================================================
@@ -58,10 +98,31 @@ app.get(
  * GET  /api/assessment/:assessmentId
  */
 
+app.use("/api/auth", auth);
+app.use("/api", ...requireUser);
 app.use(
-  "/api/assessment",
-  assessmentRoutes
+  "/api",
+  rateLimit({
+    windowMs: 3600000,
+    limit: 120,
+    skip: (req) => req.method !== "POST",
+    keyGenerator: (_req, res) => res.locals.user.id,
+    message: { message: "Hourly request limit reached. Try again later." },
+  }),
 );
+for (const router of [
+  assessmentRoutes,
+  processRoutes,
+  extractionRoutes,
+  mappingRoutes,
+  evaluationRoutes,
+])
+  router.param("assessmentId", owned);
+app.get("/api/assessment", (_req, res) => {
+  res.json({ assessments: assessmentStore.list(res.locals.user.id) });
+});
+
+app.use("/api/assessment", assessmentRoutes);
 
 /**
  * ============================================================
@@ -73,10 +134,7 @@ app.use(
  * GET  /api/assessment/:assessmentId/process-dry-run
  */
 
-app.use(
-  "/api/assessment",
-  processRoutes
-);
+app.use("/api/assessment", processRoutes);
 
 /**
  * ============================================================
@@ -88,10 +146,7 @@ app.use(
  * POST /api/extraction/answers/:assessmentId/pages
  */
 
-app.use(
-  "/api/extraction",
-  extractionRoutes
-);
+app.use("/api/extraction", extractionRoutes);
 
 /**
  * ============================================================
@@ -101,10 +156,7 @@ app.use(
  * POST /api/extraction/mapping/:assessmentId
  */
 
-app.use(
-  "/api/extraction",
-  mappingRoutes
-);
+app.use("/api/extraction", mappingRoutes);
 
 /**
  * ============================================================
@@ -118,10 +170,7 @@ app.use(
  * GET  /api/evaluation/:assessmentId/result
  */
 
-app.use(
-  "/api/evaluation",
-  evaluationRoutes
-);
+app.use("/api/evaluation", evaluationRoutes);
 
 /**
  * ============================================================
@@ -131,8 +180,6 @@ app.use(
  * MUST remain last.
  */
 
-app.use(
-  errorMiddleware
-);
+app.use(errorMiddleware);
 
 export default app;

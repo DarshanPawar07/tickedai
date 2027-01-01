@@ -49,7 +49,7 @@ const storage = multer.diskStorage({
   },
 
   filename: (_req, file, cb) => {
-    const extension = path.extname(file.originalname).toLowerCase();
+    const extension = file.mimetype === "application/pdf" ? ".pdf" : "." + file.mimetype.split("/")[1];
 
     const uniqueName = `${Date.now()}-${crypto.randomUUID()}${extension}`;
 
@@ -92,6 +92,7 @@ export const assessmentUpload = multer({
   limits: {
     fileSize: MAX_FILE_SIZE,
     files: 2,
+    fields: 0,
   },
 
   fileFilter,

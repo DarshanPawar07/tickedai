@@ -66,6 +66,7 @@ function FileDropZone({
   ] =
     useState(false);
 
+  const [problem, setProblem] = useState("");
   const chooseFile = () => {
     if (
       disabled
@@ -85,13 +86,15 @@ function FileDropZone({
       return;
     }
 
-    if (
-      selected.type !==
-      "application/pdf"
-    ) {
+    if (selected.type !== "application/pdf" && !(selected.type === "" && /\.pdf$/i.test(selected.name))) {
+      setProblem("Choose a PDF file.");
       return;
     }
-
+    if (!selected.size || selected.size > 20 * 1024 * 1024) {
+      setProblem("Choose a non-empty PDF up to 20 MB.");
+      return;
+    }
+    setProblem("");
     onChange(
       selected
     );
@@ -193,6 +196,7 @@ function FileDropZone({
         }
       />
 
+      {problem && <p role="alert">{problem}</p>}
       {!file ? (
         <button
           type="button"
@@ -219,7 +223,7 @@ function FileDropZone({
             </span>
 
             <small>
-              PDF only
+              PDF up to 20 MB
             </small>
           </div>
         </button>
@@ -237,12 +241,7 @@ function FileDropZone({
             </strong>
 
             <span>
-              {(
-                file.size /
-                1024 /
-                1024
-              ).toFixed(2)}{" "}
-              MB
+              {file.size < 1048576 ? Math.ceil(file.size / 1024) + " KB" : (file.size / 1048576).toFixed(2) + " MB"}
             </span>
           </div>
 
@@ -253,6 +252,7 @@ function FileDropZone({
 
           <button
             type="button"
+            aria-label={"Remove " + title}
             className="remove-file"
             disabled={disabled}
             onClick={() =>
@@ -260,7 +260,6 @@ function FileDropZone({
                 null
               )
             }
-            aria-label="Remove file"
           >
             <X size={17} />
           </button>
@@ -286,18 +285,12 @@ export default function UploadArea({
           </span>
 
           <h2>
-            Bring your papers.
-            <br />
-            We’ll handle the rest.
+            New assessment
           </h2>
         </div>
 
         <p>
-          Upload the question paper
-          and student's answer sheet.
-          Veda AI will extract,
-          map, evaluate and summarize
-          the assessment automatically.
+          Use clear, upright scans with printed marks. Upload up to 100 pages per file.
         </p>
       </div>
 

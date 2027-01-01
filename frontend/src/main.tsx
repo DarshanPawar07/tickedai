@@ -3,7 +3,10 @@ import ReactDOM from "react-dom/client";
 
 import App from "./App";
 
+import "@fontsource-variable/inter";
+import "@fontsource-variable/manrope";
 import "./index.css";
+import "./workspace.css";
 
 ReactDOM.createRoot(
   document.getElementById(

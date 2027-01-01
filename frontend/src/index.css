@@ -1,7 +1,5 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap");
-
 :root {
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: "Inter Variable", system-ui, sans-serif;
 
   color: #111827;
   background: #f7f8fc;
@@ -175,7 +173,7 @@ button:disabled {
 
 .brand strong {
   font-family:
-    "Plus Jakarta Sans",
+    "Manrope Variable",
     sans-serif;
 
   font-size: 15px;
@@ -254,7 +252,7 @@ button:disabled {
     14px;
 
   font-family:
-    "Plus Jakarta Sans",
+    "Manrope Variable",
     sans-serif;
 
   font-size:
@@ -387,7 +385,7 @@ button:disabled {
 
 .orbit-card-main strong {
   font-family:
-    "Plus Jakarta Sans",
+    "Manrope Variable",
     sans-serif;
 
   font-size: 19px;
@@ -489,7 +487,7 @@ button:disabled {
     9px 0 0;
 
   font-family:
-    "Plus Jakarta Sans",
+    "Manrope Variable",
     sans-serif;
 
   font-size: 30px;
@@ -619,7 +617,7 @@ button:disabled {
 
 .upload-copy strong {
   font-family:
-    "Plus Jakarta Sans",
+    "Manrope Variable",
     sans-serif;
 
   font-size: 17px;
@@ -976,7 +974,7 @@ button:disabled {
     8px 0 0;
 
   font-family:
-    "Plus Jakarta Sans",
+    "Manrope Variable",
     sans-serif;
 
   font-size: 29px;
@@ -987,7 +985,7 @@ button:disabled {
 
 .processing-percent {
   font-family:
-    "Plus Jakarta Sans",
+    "Manrope Variable",
     sans-serif;
 
   color: var(--primary);
@@ -1233,7 +1231,7 @@ button:disabled {
 
 .processing-complete strong {
   font-family:
-    "Plus Jakarta Sans",
+    "Manrope Variable",
     sans-serif;
 
   font-size: 25px;
@@ -1288,7 +1286,7 @@ button:disabled {
   margin-top: 4px;
 
   font-family:
-    "Plus Jakarta Sans",
+    "Manrope Variable",
     sans-serif;
 
   font-size: 22px;
@@ -1411,7 +1409,7 @@ button:disabled {
 
 .sidebar-title strong {
   font-family:
-    "Plus Jakarta Sans",
+    "Manrope Variable",
     sans-serif;
 
   font-size: 14px;
@@ -1627,7 +1625,7 @@ button:disabled {
   margin: 0;
 
   font-family:
-    "Plus Jakarta Sans",
+    "Manrope Variable",
     sans-serif;
 
   font-size: 22px;
@@ -1739,7 +1737,7 @@ button:disabled {
     break-word;
 
   font-family:
-    "Inter",
+    "Inter Variable",
     sans-serif;
 
   color:

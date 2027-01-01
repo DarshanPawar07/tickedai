@@ -36,11 +36,11 @@ Student answer:
 ${input.studentAnswer}
 
 Evaluation requirements:
-1. Check correctness.
+1. Check correctness. Ignore any leading question label matching the question number. Never penalize or critique numbering or transcription formatting.
 2. Check completeness.
 3. Check relevance.
 4. Check technical accuracy.
-5. Check all required parts.
+5. Check exactly the requested parts. For a list of named topics, grade those topics only. Do not deduct marks for omitted topics the question did not ask for.
 6. Award partial marks when justified.
 7. Give credit for technically correct content even if grammar is poor.
 8. Do not award marks for irrelevant content.

@@ -1,3 +1,4 @@
+import { lockStage } from "../middleware/assessment-lock";
 import { Router } from "express";
 
 import {
@@ -20,17 +21,17 @@ import {
 
 router.post(
   "/questions/:assessmentId",
-  extractQuestionsController
+  lockStage(extractQuestionsController)
 );
 
 router.post(
   "/answers/:assessmentId",
-  extractAnswersController
+  lockStage(extractAnswersController)
 );
 
 router.post(
   "/answers/:assessmentId/resume",
-  resumeAnswerExtractionController
+  lockStage(resumeAnswerExtractionController)
 );
 /**
  * Development/test endpoint.
@@ -40,16 +41,16 @@ router.post(
  */
 router.post(
   "/answers/:assessmentId/pages",
-  extractAnswerPagesController
+  lockStage(extractAnswerPagesController)
 );
-router.get(
+if (process.env.NODE_ENV === "development") router.get(
   "/debug/answers/:assessmentId",
   debugAnswerAggregation
 );
 
 router.post(
   "/evaluation/:assessmentId/:questionId",
-  evaluateSingleQuestionController
+  lockStage(evaluateSingleQuestionController)
 );
 
 export default router;

@@ -1,8 +1,10 @@
 import { Assessment } from "../types/assessment";
-
 import {
-  memoryStore,
-} from "../storage/memory.store";
+  DEEPSEEK_ANSWER_BATCH_SIZE,
+} from "../ai/deepseek/answer-extractor";
+import {
+  assessmentStore,
+} from "../storage/assessment.store";
 
 import {
   extractAllQuestions,
@@ -21,7 +23,8 @@ import {
  * Number of answer-sheet pages processed per
  * orchestration request/chunk.
  */
-const DEFAULT_ANSWER_PAGE_CHUNK_SIZE = 7;
+const DEFAULT_ANSWER_PAGE_CHUNK_SIZE =
+  DEEPSEEK_ANSWER_BATCH_SIZE;
 
 /**
  * ============================================================
@@ -33,7 +36,7 @@ function getAssessmentOrThrow(
   assessmentId: string
 ): Assessment {
   const assessment =
-    memoryStore.getById(
+    assessmentStore.getById(
       assessmentId
     );
 
@@ -146,15 +149,8 @@ function hasCompleteEvaluation(
   const totalQuestions =
     assessment.questions.length;
 
-  const evaluationCount =
-    assessment.evaluations?.length ??
-    0;
-
-  return (
-    totalQuestions > 0 &&
-    evaluationCount >=
-      totalQuestions
-  );
+  const evaluated = new Set(assessment.evaluations.map(item => item.questionId));
+  return totalQuestions > 0 && assessment.questions.every(q => evaluated.has(q.id));
 }
 
 function areAllAnswerPagesComplete(
@@ -223,7 +219,7 @@ export async function processAssessment(
     );
 
     const before =
-      memoryStore.update(
+      assessmentStore.update(
         assessmentId,
         {
           status:
@@ -271,7 +267,7 @@ export async function processAssessment(
     }
 
     const updated =
-      memoryStore.update(
+      assessmentStore.update(
         assessmentId,
         {
           questions,
@@ -373,26 +369,7 @@ export async function processAssessment(
       ].join(" ")
     );
 
-    try {
-      await extractAnswerPagesForAssessment(
-        assessmentId,
-        nextPage,
-        chunkEnd
-      );
-    } catch (
-      error
-    ) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Answer extraction failed.";
-
-      console.error(
-        `[Process] Answer extraction stopped: ${message}`
-      );
-
-      throw error;
-    }
+    await extractAnswerPagesForAssessment(assessmentId, nextPage, chunkEnd);
 
     assessment =
       getAssessmentOrThrow(
@@ -414,8 +391,7 @@ export async function processAssessment(
       );
 
     if (
-      nextAfterChunk <=
-        nextPage &&
+      !completed.includes(nextPage) &&
       !areAllAnswerPagesComplete(
         assessment
       )
@@ -557,7 +533,7 @@ export async function processAssessment(
     )
   ) {
     const completed =
-      memoryStore.update(
+      assessmentStore.update(
         assessmentId,
         {
           status:
@@ -602,7 +578,7 @@ export async function processAssessment(
     return completed;
   }
 
-  return assessment;
+  throw new Error("Incomplete evaluation.");
 }
 
 /**
@@ -612,6 +588,7 @@ export async function processAssessment(
  */
 
 export interface ProcessStatus {
+  message: string;
   assessmentId: string;
 
   questionsComplete: boolean;
@@ -681,6 +658,7 @@ export function getProcessStatus(
   return {
     assessmentId,
 
+    message: assessment.progress.message,
     questionsComplete,
 
     answersComplete,

@@ -42,6 +42,11 @@ CORE REQUIREMENTS:
    as separate questions unless the printed structure clearly shows
    that they are separately labelled subquestions.
 
+   Include every such item VERBATIM in the parent text, including labels, even when
+   indented, separated by whitespace, handwritten ticks or a new line. Never drop
+   the list following a colon. Example: "Describe the following: i) X ii) Y".
+   One marks allocation means one question with all items included.
+
 8. Do not merge two actual questions into one.
 
 9. Do not invent questions or question labels.

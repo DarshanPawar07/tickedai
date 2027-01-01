@@ -45,4 +45,5 @@ export interface Question {
    * Maximum marks if they can be extracted.
    */
   maxMarks?: number;
+  alternativeGroup?: string;
 }

@@ -34,9 +34,15 @@ async function processPdf(
 
   const pdfDimensions = await getPdfPageDimensions(file.path);
 
+  if (!pdfDimensions.length || pdfDimensions.length > 100 ||
+      pdfDimensions.some(({ width, height }) =>
+        !(width > 0 && height > 0 && width <= 2400 && height <= 2400 && width * height <= 3000000))) {
+    throw new Error("Invalid PDF page count or dimensions.");
+  }
   const renderedPages = await convertPdfToImages(
     file.path,
-    outputDirectory
+    outputDirectory,
+    pdfDimensions.length
   );
 
   if (pdfDimensions.length !== renderedPages.length) {

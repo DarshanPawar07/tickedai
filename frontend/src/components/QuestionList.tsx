@@ -32,7 +32,7 @@ export default function QuestionList({
           question
         ) => {
           const answered =
-            Boolean(
+            question.mappingStatus === "matched" && Boolean(
               question.answerId
             );
 
@@ -76,11 +76,7 @@ export default function QuestionList({
                 </strong>
 
                 <span>
-                  {question.score} /{" "}
-                  {
-                    question.maxMarks
-                  }{" "}
-                  marks
+                  {question.excluded ? "Alternative · excluded" : question.score + " / " + question.maxMarks + " marks"}
                 </span>
               </div>
 

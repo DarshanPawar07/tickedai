@@ -1,3 +1,5 @@
+import { running } from "../middleware/assessment-lock";
+import { assessmentStore } from "../storage/assessment.store";
 import {
   Request,
   Response,
@@ -84,19 +86,7 @@ export function startAssessmentProcessController(
     /**
      * Prevent duplicate processing requests.
      */
-    const activeStatuses = [
-      "processing",
-      "extracting_questions",
-      "extracting_answers",
-      "mapping_answers",
-      "evaluating",
-    ];
-
-    if (
-      activeStatuses.includes(
-        status.status
-      )
-    ) {
+    if (running.has(assessmentId)) {
       res.status(202).json({
         success: true,
 
@@ -116,26 +106,22 @@ export function startAssessmentProcessController(
      *
      * Do not await it.
      */
-    void processAssessment(
-      assessmentId
-    ).catch(
-      (
-        error
-      ) => {
-        const message =
-          error instanceof Error
-            ? error.message
-            : "Assessment processing failed.";
+    running.add(assessmentId);
+    assessmentStore.update(assessmentId, { status: "processing", error: undefined });
+    void processAssessment(assessmentId).catch(error => {
+      const limited = /429|rate.limit|resource_exhausted/i.test(String(error));
+      const current = assessmentStore.getById(assessmentId);
+      const status = limited ? "rate_limited" : "failed";
+      const missingDetails = /^Question text, marks or location missing on page \d+$/.test(String(error?.message));
+      const message = missingDetails ? error.message + ". Check the paper and printed marks." : limited ? "Provider rate limit reached. Resume later." :
+        current?.status === "failed" ? current.progress.message :
+        "Processing stopped during " + (current?.progress.currentStep ?? "assessment").replaceAll("_", " ") + ".";
+      assessmentStore.update(assessmentId, {
+        status, error: message,
+        progress: { currentStep: status, progress: current?.progress.progress ?? 0, message },
+      });
+    }).finally(() => running.delete(assessmentId));
 
-        console.error(
-          `[Process Controller] Background processing failed for ${assessmentId}: ${message}`
-        );
-      }
-    );
-
-    /**
-     * Return immediately.
-     */
     res.status(202).json({
       success: true,
 

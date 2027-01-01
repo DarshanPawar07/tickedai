@@ -27,6 +27,8 @@ export interface EvaluationResult {
 }
 
 export interface AssessmentEvaluationSummary {
+  choiceNotes?: string[];
+  excludedQuestionIds?: string[];
   totalQuestions: number;
 
   evaluatedQuestions: number;

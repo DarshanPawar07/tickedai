@@ -1,25 +1,17 @@
-const STORAGE_KEY =
-  "veda-ai-current-assessment";
+const key = "tickedai-current-assessment";
 
-export function saveAssessmentId(
-  assessmentId: string
-): void {
-  localStorage.setItem(
-    STORAGE_KEY,
-    assessmentId
-  );
+// Browser storage may be disabled. Keep the current tab usable in that case.
+export function saveAssessmentId(id: string) {
+  try { sessionStorage.setItem(key, id); } catch { /* optional */ }
 }
 
-export function getSavedAssessmentId():
-  string | null {
-  return localStorage.getItem(
-    STORAGE_KEY
-  );
+export function getSavedAssessmentId() {
+  try {
+    const id = sessionStorage.getItem(key);
+    return id && /^[a-f0-9-]{36}$/i.test(id) ? id : null;
+  } catch { return null; }
 }
 
-export function clearSavedAssessmentId():
-  void {
-  localStorage.removeItem(
-    STORAGE_KEY
-  );
+export function clearSavedAssessmentId() {
+  try { sessionStorage.removeItem(key); } catch { /* optional */ }
 }

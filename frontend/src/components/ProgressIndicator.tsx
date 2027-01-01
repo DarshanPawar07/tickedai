@@ -117,8 +117,7 @@ export default function ProgressIndicator({
           </span>
 
           <h2>
-            Your assessment is
-            being analyzed
+            {error?"Processing paused":status?.status==="completed"?"Assessment ready":"Your assessment is being analyzed"}
           </h2>
         </div>
 
@@ -158,7 +157,7 @@ export default function ProgressIndicator({
             />
 
             <span>
-              {status?.currentStep ??
+              {status?.message ??
                 "Preparing processing..."}
               {" — "}
                {status?.progress ?? 0}

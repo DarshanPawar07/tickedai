@@ -1,3 +1,4 @@
+import { deleteFile } from "../storage/file.store";
 import { Request, Response, NextFunction } from "express";
 
 import {
@@ -21,6 +22,7 @@ export async function createAssessmentController(
     const answerSheet = files?.answerSheet?.[0];
 
     if (!questionPaper) {
+      if (answerSheet) await deleteFile(answerSheet.path);
       res.status(400).json({
         success: false,
         message: "Question paper is required.",
@@ -30,6 +32,7 @@ export async function createAssessmentController(
     }
 
     if (!answerSheet) {
+      await deleteFile(questionPaper.path);
       res.status(400).json({
         success: false,
         message: "Student answer sheet is required.",
@@ -38,10 +41,7 @@ export async function createAssessmentController(
       return;
     }
 
-    const assessment = await createAssessment(
-      questionPaper,
-      answerSheet
-    );
+    const assessment = await createAssessment(questionPaper,answerSheet,res.locals.user.id);
 
     res.status(201).json({
       success: true,

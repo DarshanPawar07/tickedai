@@ -1,0 +1,10 @@
+**/node_modules
+**/.env*
+**/uploads
+**/*.sqlite*
+**/*.log
+**/dist
+**/.next
+**/*.tsbuildinfo
+.git
+**/*.pdf

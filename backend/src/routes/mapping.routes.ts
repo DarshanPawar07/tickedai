@@ -1,3 +1,4 @@
+import { lockStage } from "../middleware/assessment-lock";
 // TODO: Implement backend/src/routes/mapping.routes.ts
 import { Router } from "express";
 
@@ -16,7 +17,7 @@ const router =
  */
 router.post(
   "/mapping/:assessmentId",
-  mapAssessmentController
+  lockStage(mapAssessmentController)
 );
 
 export default router;

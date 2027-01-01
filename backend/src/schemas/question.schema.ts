@@ -8,7 +8,7 @@ export const questionSchema = z.object({
   text: z.string(),
   page: z.number().int().positive(),
   bbox: boundingBoxSchema,
-  parentNumber: z.string().optional(),
+  parentNumber: z.string().nullish().transform(value => value ?? undefined),
   isSubPart: z.boolean(),
   order: z.number().int().nonnegative(),
   maxMarks: z.number().nonnegative().optional(),
@@ -16,6 +16,7 @@ export const questionSchema = z.object({
 
 export const questionExtractionResultSchema = z.object({
   questions: z.array(questionSchema),
+  alternativePairs: z.array(z.tuple([z.string(), z.string()])).nullish(),
 });
 
 export type QuestionInput = z.infer<typeof questionSchema>;

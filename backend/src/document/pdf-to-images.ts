@@ -1,92 +1,25 @@
-import fs from "fs/promises";
-import path from "path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import path from "node:path";
+import sharp from "sharp";
 
-// Make GraphicsMagick available to Node/pdf2pic on Windows.
-const GRAPHICSMAGICK_DIR =
-  "C:\\Program Files\\GraphicsMagick-1.3.43-Q8";
+const render = promisify(execFile);
 
-if (process.platform === "win32") {
-  const currentPath = process.env.PATH ?? "";
+export async function convertPdfToImages(pdfPath: string, outputDirectory: string, pageCount: number) {
+  const command = process.env.GS_BIN || (process.platform === "win32" ? "gswin64c.exe" : "gs");
+  // Render in one process, preserving individual page sizes and PDF rotation.
+  await render(command, [
+    "-dSAFER", "-dBATCH", "-dNOPAUSE", "-dPDFSTOPONERROR", "-dAutoRotatePages=/None",
+    "-sDEVICE=png16m", "-r150", "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4",
+    "-dLastPage=" + pageCount, "-sOutputFile=page-%d.png", "-f", path.resolve(pdfPath),
+  ], { cwd: outputDirectory, timeout: 120000, windowsHide: true });
 
-  if (!currentPath
-    .toLowerCase()
-    .split(";")
-    .includes(GRAPHICSMAGICK_DIR.toLowerCase())) {
-    process.env.PATH = `${GRAPHICSMAGICK_DIR};${currentPath}`;
+  const pages = [];
+  for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+    const imagePath = path.join(outputDirectory, "page-" + pageNumber + ".png");
+    const { width, height } = await sharp(imagePath).metadata();
+    if (!width || !height) throw new Error("Missing rendered page dimensions.");
+    pages.push({ pageNumber, imagePath, width, height });
   }
-}
-
-import { fromPath } from "pdf2pic";
-
-export interface RenderedPdfPage {
-  pageNumber: number;
-  imagePath: string;
-  width: number;
-  height: number;
-}
-
-const DEFAULT_DENSITY = 150;
-
-export async function convertPdfToImages(
-  pdfPath: string,
-  outputDirectory: string,
-  density: number = DEFAULT_DENSITY
-): Promise<RenderedPdfPage[]> {
-  await fs.mkdir(outputDirectory, {
-    recursive: true,
-  });
-
-  const baseName = path.basename(
-    pdfPath,
-    path.extname(pdfPath)
-  );
-
-  const converter = fromPath(pdfPath, {
-    density,
-    saveFilename: `${baseName}-page`,
-    savePath: outputDirectory,
-    format: "png",
-    preserveAspectRatio: true,
-  });
-
-  const results = await converter.bulk(-1, {
-    responseType: "image",
-  });
-
-  if (!results || results.length === 0) {
-    throw new Error("No pages were rendered from the PDF.");
-  }
-
-  const sharp = (await import("sharp")).default;
-
-  const pages: RenderedPdfPage[] = [];
-
-  for (let index = 0; index < results.length; index += 1) {
-    const result = results[index];
-
-    if (!result.path) {
-      throw new Error(
-        `PDF page ${index + 1} was rendered without an output path.`
-      );
-    }
-
-    const imagePath = path.resolve(result.path);
-
-    const imageMetadata = await sharp(imagePath).metadata();
-
-    if (!imageMetadata.width || !imageMetadata.height) {
-      throw new Error(
-        `Unable to determine dimensions for PDF page ${index + 1}.`
-      );
-    }
-
-    pages.push({
-      pageNumber: index + 1,
-      imagePath,
-      width: imageMetadata.width,
-      height: imageMetadata.height,
-    });
-  }
-
   return pages;
 }

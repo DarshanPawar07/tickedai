@@ -1,3 +1,4 @@
+import { buildEvaluationSummary } from "./summary";
 import {
   Assessment,
 } from "../types/assessment";
@@ -8,8 +9,8 @@ import {
 } from "../types/evaluation";
 
 import {
-  memoryStore,
-} from "../storage/memory.store";
+  assessmentStore,
+} from "../storage/assessment.store";
 
 /**
  * ============================================================
@@ -18,6 +19,7 @@ import {
  */
 
 export interface QuestionResult {
+  excluded: boolean;
   questionId: string;
 
   questionNumber: string;
@@ -48,6 +50,7 @@ export interface QuestionResult {
 }
 
 export interface AssessmentResult {
+  reviewAnswers: { id: string; text: string; pages: number[] }[];
   assessmentId: string;
 
   status: string;
@@ -92,117 +95,11 @@ function getMaxMarks(
   return value;
 }
 
-function roundToTwo(
-  value: number
-): number {
-  return Number(
-    value.toFixed(2)
-  );
-}
-
-/**
- * ============================================================
- * BUILD SUMMARY LOCALLY
- * ============================================================
- *
- * This is used when the assessment hasn't been fully
- * evaluated yet.
- *
- * No AI call.
- */
-function buildFallbackSummary(
-  assessment: Assessment,
-  evaluations: EvaluationResult[]
-): AssessmentEvaluationSummary {
-  const totalMarks =
-    assessment.questions.reduce(
-      (
-        total,
-        question
-      ) =>
-        total +
-        getMaxMarks(
-          question.maxMarks,
-          question.number
-        ),
-      0
-    );
-
-  const obtainedMarks =
-    evaluations.reduce(
-      (
-        total,
-        evaluation
-      ) =>
-        total +
-        evaluation.score,
-      0
-    );
-
-  const evaluatedQuestions =
-    evaluations.filter(
-      (
-        evaluation
-      ) =>
-        Boolean(
-          evaluation.answerId
-        )
-    ).length;
-
-  const unansweredQuestions =
-    assessment.questions.length -
-    evaluatedQuestions;
-
-  const percentage =
-    totalMarks > 0
-      ? (
-          obtainedMarks /
-          totalMarks
-        ) *
-        100
-      : 0;
-
-  return {
-    totalQuestions:
-      assessment.questions.length,
-
-    evaluatedQuestions,
-
-    unansweredQuestions:
-      Math.max(
-        0,
-        unansweredQuestions
-      ),
-
-    totalMarks:
-      roundToTwo(
-        totalMarks
-      ),
-
-    obtainedMarks:
-      roundToTwo(
-        obtainedMarks
-      ),
-
-    percentage:
-      roundToTwo(
-        percentage
-      ),
-  };
-}
-
-/**
- * ============================================================
- * GET ASSESSMENT RESULT
- * ============================================================
- *
- * ZERO GROQ CALLS.
- */
 export function getAssessmentResult(
   assessmentId: string
 ): AssessmentResult {
   const assessment =
-    memoryStore.getById(
+    assessmentStore.getById(
       assessmentId
     );
 
@@ -234,17 +131,15 @@ export function getAssessmentResult(
   /**
    * Index mappings by question.
    */
-  const mappingsByQuestionId =
-    new Map(
-      assessment.mappings.map(
-        (
-          mapping
-        ) => [
-          mapping.questionId,
-          mapping,
-        ]
-      )
-    );
+  const mappingsByQuestionId = new Map<string, Assessment["mappings"][number]>();
+  for (const mapping of assessment.mappings) {
+    if (!mapping.questionId) continue;
+    const previous = mappingsByQuestionId.get(mapping.questionId);
+    if (!previous || mapping.status === "matched" ||
+        (mapping.status === "ambiguous" && previous.status !== "matched")) {
+      mappingsByQuestionId.set(mapping.questionId, mapping);
+    }
+  }
 
   /**
    * Index answers by ID.
@@ -306,6 +201,7 @@ export function getAssessmentResult(
           );
 
         return {
+          excluded: assessment.evaluationSummary?.excludedQuestionIds?.includes(question.id) ?? false,
           questionId:
             question.id,
 
@@ -379,13 +275,18 @@ export function getAssessmentResult(
 
   const summary =
     assessment.evaluationSummary ??
-    buildFallbackSummary(
+    buildEvaluationSummary(
       assessment,
       evaluations
     );
 
+  const graded = new Set(evaluations.map(e => e.answerId));
+  const reviewAnswers = assessment.answers.filter(a => !graded.has(a.id)).map(a => ({
+    id: a.id, text: a.text, pages: [...new Set(a.regions.map(r => r.page))],
+  }));
   return {
     assessmentId,
+    reviewAnswers,
 
     status:
       assessment.status,

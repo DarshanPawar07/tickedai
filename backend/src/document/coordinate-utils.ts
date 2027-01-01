@@ -1,4 +1,3 @@
-// TODO: Implement backend/src/document/coordinate-utils.ts
 import { BoundingBox } from "../types/document";
 
 export interface NormalizedBoundingBox {
@@ -16,7 +15,7 @@ export function normalizeBoundingBox(
   pageWidth: number,
   pageHeight: number
 ): NormalizedBoundingBox {
-  if (pageWidth <= 0 || pageHeight <= 0) {
+  if (!Number.isFinite(pageWidth) || !Number.isFinite(pageHeight) || pageWidth <= 0 || pageHeight <= 0) {
     throw new Error("Page dimensions must be greater than zero.");
   }
 
@@ -36,7 +35,7 @@ export function denormalizeBoundingBox(
   pageWidth: number,
   pageHeight: number
 ): BoundingBox {
-  if (pageWidth <= 0 || pageHeight <= 0) {
+  if (!Number.isFinite(pageWidth) || !Number.isFinite(pageHeight) || pageWidth <= 0 || pageHeight <= 0) {
     throw new Error("Page dimensions must be greater than zero.");
   }
 
@@ -62,8 +61,8 @@ export function clampBoundingBox(
   const maxWidth = pageWidth - x;
   const maxHeight = pageHeight - y;
 
-  const width = Math.max(0, Math.min(bbox.width, maxWidth));
-  const height = Math.max(0, Math.min(bbox.height, maxHeight));
+  const width = Math.max(0, Math.min(bbox.x + bbox.width - x, maxWidth));
+  const height = Math.max(0, Math.min(bbox.y + bbox.height - y, maxHeight));
 
   return {
     x,

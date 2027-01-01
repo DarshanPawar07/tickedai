@@ -1,3 +1,4 @@
+import { lockStage } from "../middleware/assessment-lock";
 import {
   Router,
 } from "express";
@@ -18,7 +19,7 @@ const router =
  */
 router.post(
   "/:assessmentId",
-  evaluateAssessmentController
+  lockStage(evaluateAssessmentController)
 );
 
 /**
@@ -26,7 +27,7 @@ router.post(
  */
 router.post(
   "/:assessmentId/:questionId",
-  evaluateSingleQuestionController
+  lockStage(evaluateSingleQuestionController)
 );
 
 /**

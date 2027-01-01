@@ -118,6 +118,8 @@ export interface EvaluationResult {
 }
 
 export interface AssessmentEvaluationSummary {
+  choiceNotes?: string[];
+  excludedQuestionIds?: string[];
   totalQuestions: number;
   evaluatedQuestions: number;
   unansweredQuestions: number;
@@ -155,6 +157,7 @@ export interface Assessment {
 }
 
 export interface ProcessStatus {
+  message?: string;
   assessmentId: string;
 
   questionsComplete: boolean;
@@ -179,6 +182,7 @@ export interface ProcessStatus {
 }
 
 export interface QuestionResult {
+  excluded: boolean;
   questionId: string;
 
   questionNumber: string;
@@ -209,6 +213,7 @@ export interface QuestionResult {
 }
 
 export interface AssessmentResult {
+  reviewAnswers: { id: string; text: string; pages: number[] }[];
   assessmentId: string;
 
   status: string;

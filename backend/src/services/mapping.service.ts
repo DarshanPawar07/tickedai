@@ -15,8 +15,8 @@ import {
 } from "../types/mapping";
 
 import {
-  memoryStore,
-} from "../storage/memory.store";
+  assessmentStore,
+} from "../storage/assessment.store";
 
 /**
  * ============================================================
@@ -57,7 +57,7 @@ export async function mapAssessmentAnswers(
    */
 
   const assessment =
-    memoryStore.getById(
+    assessmentStore.getById(
       assessmentId
     );
 
@@ -104,7 +104,7 @@ export async function mapAssessmentAnswers(
    */
 
   const preparing =
-    memoryStore.update(
+    assessmentStore.update(
       assessmentId,
       {
         status:
@@ -175,56 +175,6 @@ export async function mapAssessmentAnswers(
      * ----------------------------------------------------------
      */
 
-    console.log(
-      "\n========== MAPPING INPUT =========="
-    );
-
-    console.log(
-      JSON.stringify(
-        logicalAnswers.map(
-          (
-            answer
-          ) => ({
-            id:
-              answer.id,
-
-            studentQuestionNumber:
-              answer.studentQuestionNumber ??
-              null,
-
-            explicitQuestionNumber:
-              answer.explicitQuestionNumber ??
-              null,
-
-            continuationOf:
-              answer.continuationOf ??
-              null,
-
-            pages:
-              answer.regions.map(
-                (
-                  region
-                ) =>
-                  region.page
-              ),
-          })
-        ),
-        null,
-        2
-      )
-    );
-
-    console.log(
-      "===================================\n"
-    );
-
-    /**
-     * ========================================================
-     * CALL AI MAPPER
-     * ========================================================
-     *
-     * This is the ONLY AI operation in this service.
-     */
     const result =
       await mapAnswersToQuestions({
         questions:
@@ -332,7 +282,7 @@ export async function mapAssessmentAnswers(
      */
 
     const updatedAssessment =
-      memoryStore.update(
+      assessmentStore.update(
         assessmentId,
         {
           /**
@@ -344,6 +294,7 @@ export async function mapAssessmentAnswers(
             logicalAnswers,
 
           mappings,
+        evaluations: [], evaluationSummary: undefined,
 
           status:
             "processing",
@@ -385,7 +336,7 @@ export async function mapAssessmentAnswers(
     /**
      * Preserve failure state.
      */
-    memoryStore.update(
+    assessmentStore.update(
       assessmentId,
       {
         status:
